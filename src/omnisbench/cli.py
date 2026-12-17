@@ -214,6 +214,15 @@ def cmd_verify(run_dir: str, python: str | None = None) -> int:
         sandbox.set_interpreter(None)
 
 
+def _reason(detail: dict) -> str:
+    """One line of a grader's detail for a mismatch message, long fields trimmed."""
+    parts = []
+    for key, value in (detail or {}).items():
+        text = " ".join(str(value).split())
+        parts.append(f"{key}={text[:120]}")
+    return ", ".join(parts) or "no detail"
+
+
 def _verify(run_dir: str) -> int:
     """Re-run the graders and re-price from the data inlined in results.json.
 
@@ -234,7 +243,8 @@ def _verify(run_dir: str) -> int:
         task = TaskItem(
             it["item_id"], it["dataset"], "", it["reference"], it["grader"], it["meta"],
         )
-        passed = GRADERS[it["grader"]].score(it["response_text"], task).passed
+        grade = GRADERS[it["grader"]].score(it["response_text"], task)
+        passed = grade.passed
         provider, model_id = it["chosen_model"].split("/", 1)
         model = ModelRef(provider, model_id)
         usage = Usage(it["input_tokens"], it["output_tokens"])
@@ -247,7 +257,7 @@ def _verify(run_dir: str) -> int:
         if passed != bool(it["passed"]):
             print(
                 f"MISMATCH {it['policy']}/{it['item_id']}: stored passed={it['passed']} "
-                f"!= recomputed passed={passed}"
+                f"!= recomputed passed={passed} ({_reason(grade.detail)})"
             )
             ok = False
 

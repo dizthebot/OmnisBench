@@ -12,6 +12,9 @@ from pathlib import Path
 # no longer raises NameError).
 _interpreter: str = sys.executable
 
+# Return code a sandboxed run reports when it hits its time limit.
+TIMEOUT_RC = 124
+
 
 def set_interpreter(path: str | None) -> None:
     """Grade with the Python at ``path``. ``None`` puts back the current interpreter."""
@@ -43,7 +46,7 @@ def run_python(code: str, timeout_s: float) -> tuple[int, str]:
             )
             return proc.returncode, (proc.stdout + proc.stderr)
         except subprocess.TimeoutExpired:
-            return 124, "TIMEOUT"
+            return TIMEOUT_RC, "TIMEOUT"
 
 
 def run_python_io(code: str, stdin: str, timeout_s: float) -> tuple[int, str, str]:
@@ -69,4 +72,4 @@ def run_python_io(code: str, stdin: str, timeout_s: float) -> tuple[int, str, st
             )
             return proc.returncode, proc.stdout, proc.stderr
         except subprocess.TimeoutExpired:
-            return 124, "", "TIMEOUT"
+            return TIMEOUT_RC, "", "TIMEOUT"

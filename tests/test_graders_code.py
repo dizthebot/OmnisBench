@@ -67,3 +67,16 @@ def test_sandbox_runs_code_under_the_chosen_interpreter():
     finally:
         sandbox.set_interpreter(None)
     assert sandbox.interpreter() == sys.executable
+
+
+def test_unit_test_run_that_times_out_once_is_run_again(monkeypatch):
+    calls = []
+
+    def fake(code, timeout_s):
+        calls.append(code)
+        return (124, "TIMEOUT") if len(calls) == 1 else (0, "")
+
+    monkeypatch.setattr("omnisbench.graders.code_unittest.run_python", fake)
+    resp = "```python\ndef candidate(a, b):\n    return a + b\n```"
+    assert GRADERS["code_unittest"].score(resp, _item()).passed
+    assert len(calls) == 2

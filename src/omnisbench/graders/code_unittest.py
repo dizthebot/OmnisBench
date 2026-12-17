@@ -5,7 +5,7 @@ import re
 
 from ..types import GradeResult, TaskItem
 from .matchers import GRADERS
-from .sandbox import run_python
+from .sandbox import TIMEOUT_RC, run_python
 
 _FENCE = re.compile(r"```(?:python)?\s*\n(.*?)```", re.DOTALL)
 
@@ -27,6 +27,8 @@ class CodeUnittestGrader:
         else:
             program = f"{candidate}\n\n{item.reference}\n"
         rc, output = run_python(program, self._timeout_s)
+        if rc == TIMEOUT_RC:  # one retry, same reason as StdinTestsGrader
+            rc, output = run_python(program, self._timeout_s)
         passed = rc == 0
         return GradeResult(passed, 1.0 if passed else 0.0, {"returncode": rc, "output": output[-2000:]})
 
