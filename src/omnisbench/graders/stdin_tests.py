@@ -4,7 +4,7 @@ from __future__ import annotations
 from ..types import GradeResult, TaskItem
 from .code_unittest import extract_code
 from .matchers import GRADERS
-from .sandbox import run_python_io
+from .sandbox import TIMEOUT_RC, run_python_io
 
 
 def _normalize(text: str) -> str:
@@ -24,7 +24,10 @@ class StdinTestsGrader:
     ``item.reference`` is a list of ``{"input": str, "output": str}`` cases (built by
     the LiveCodeBench loader). The extracted code is run once per case with the case
     input on stdin, and every case must exit cleanly and match the expected output.
-    This runs untrusted model code in the same subprocess sandbox as the unit-test
+    A case that times out is run once more before it counts as a fail: on a busy
+    machine a solution that normally takes a second can blow the limit, and verify
+    would then flip a stored pass on load alone. A genuinely slow solution still
+    times out twice. This runs untrusted model code in the same subprocess sandbox as the unit-test
     grader; the isolation caveats in the repo security warning apply.
     """
 
@@ -42,6 +45,8 @@ class StdinTestsGrader:
             stdin = str(case.get("input", ""))
             want = _normalize(str(case.get("output", "")))
             rc, out, err = run_python_io(code, stdin, self._timeout_s)
+            if rc == TIMEOUT_RC:
+                rc, out, err = run_python_io(code, stdin, self._timeout_s)
             if rc != 0:
                 return GradeResult(False, 0.0,
                                    {"failed_case": i, "returncode": rc, "stderr": err[-500:]})

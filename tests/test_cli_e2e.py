@@ -44,7 +44,7 @@ def test_run_report_verify_end_to_end(tmp_path):
     assert cli.cmd_verify(str(run_dir)) == 0
 
 
-def test_verify_catches_tampered_response(tmp_path):
+def test_verify_catches_tampered_response(tmp_path, capsys):
     # A run whose results.json is genuinely honest passes verify.
     run_dir = tmp_path / "run"
     cli.cmd_run("tests/configs/e2e.yaml", str(run_dir), providers_override=_providers())
@@ -68,6 +68,10 @@ def test_verify_catches_tampered_response(tmp_path):
     results_path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
 
     assert cli.cmd_verify(str(run_dir)) != 0
+    # The mismatch line carries the grader's reason, so a flaky failure can be told
+    # apart from a real one without re-running anything.
+    mismatch = [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("MISMATCH") and "/m1" in ln]
+    assert mismatch and "definitely not paris" in mismatch[0]
 
 
 def test_verify_catches_tampered_split(tmp_path):
